@@ -1,8 +1,6 @@
 # Slosh Lab
 
-Interactive cylindrical fluid-slosh resonance simulator, 3D WebGL workbench, and reproducible CLI grounded in **Mayer & Krechetnikov (2012)** (*Physical Review E* 85, 046117) and **Sauret et al. (2015)** (*Physics of Fluids* 27, 022103) foam-damping physics.
-
-**Zero backend. Zero API keys. 100% first-principles fluid mechanics verified analytically against exact Bessel roots, static-tilt limits, and RK4 convergence.**
+Interactive cylindrical fluid-slosh resonance simulator, 3D WebGL workbench, and reproducible CLI grounded in **Mayer & Krechetnikov (2012)** (*Physical Review E* 85, 046117) and **Sauret et al. (2015)** (*Physics of Fluids* 27, 022103) foam-damping physics. Runs locally in the browser without a backend or API keys. Tests verify the first Bessel root, static-tilt equilibrium via RK4, and time-step convergence at 960 and 1,920 Hz.
 
 ## The Physics Question
 
