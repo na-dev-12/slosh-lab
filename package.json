@@ -4,7 +4,9 @@
   "private": false,
   "description": "Interactive cylindrical fluid-slosh resonance simulator & 3D WebGL workbench grounded in Mayer & Krechetnikov (2012) and Sauret et al. (2015) foam-damping physics.",
   "type": "module",
-  "license": "MIT",
+  "author": "Nabil Azim",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/na-dev-12/slosh-lab",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5175",
     "build": "tsc --noEmit && vite build",

@@ -65,4 +65,4 @@ The solver models linear, small-to-moderate amplitude first-mode sloshing up to 
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE) for the full license text and [NOTICE](NOTICE) for attribution requirements under Section 4(d).
