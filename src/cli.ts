@@ -177,8 +177,22 @@ function describeRun(cfg: SimulationConfig, seedText: string): string {
   return `${fluid.name} (damping ${fluid.zeta}), ${cfg.volumeMl} ml, mode ${cfg.geometryMode}, ${seedText}`;
 }
 
-function runSweep({ cfg, csvPath }: CliOptions): void {
+function runSweep({ cfg, csvPath }: CliOptions): number {
   const rows = runWidthSweep(makeWalks(cfg.seed, undefined, cfg.pacePct / 100), cfg);
+  if (csvPath) {
+    const lines = [
+      "diameter_mm,fill_depth_mm,rim_gap_mm,inside_height_mm,f11_Hz,bond_number,zeta,spills_per_120,spill_pct",
+      ...rows.map((r) =>
+        [r.width, r.h.toFixed(3), r.gap.toFixed(2), r.insideHeightMm.toFixed(3), r.hz.toFixed(4), r.bondNumber.toFixed(1), r.zeta, r.count, r.spillPct.toFixed(2)].join(","),
+      ),
+    ];
+    try {
+      fs.writeFileSync(csvPath, lines.join("\n") + "\n", "utf-8");
+    } catch (err) {
+      console.error(`slosh-lab: cannot write the CSV file: ${err instanceof Error ? err.message : String(err)}`);
+      return 1;
+    }
+  }
   const minRow = rows.reduce((a, b) => (a.count <= b.count ? a : b));
   const maxRow = rows.reduce((a, b) => (a.count >= b.count ? a : b));
   const tiedWith = (row: typeof minRow) => {
@@ -189,16 +203,7 @@ function runSweep({ cfg, csvPath }: CliOptions): void {
   console.log(`  Fewest spills: ${minRow.count} / 120 at ${minRow.width} mm (${minRow.hz.toFixed(2)} Hz)${tiedWith(minRow)}`);
   console.log(`  Most spills:   ${maxRow.count} / 120 at ${maxRow.width} mm (${maxRow.hz.toFixed(2)} Hz)${tiedWith(maxRow)}`);
 
-  if (csvPath) {
-    const lines = [
-      "diameter_mm,fill_depth_mm,rim_gap_mm,inside_height_mm,f11_Hz,bond_number,zeta,spills_per_120,spill_pct",
-      ...rows.map((r) =>
-        [r.width, r.h.toFixed(3), r.gap.toFixed(2), r.insideHeightMm.toFixed(3), r.hz.toFixed(4), r.bondNumber.toFixed(1), r.zeta, r.count, r.spillPct.toFixed(2)].join(","),
-      ),
-    ];
-    fs.writeFileSync(csvPath, lines.join("\n") + "\n", "utf-8");
-    console.log(`  Wrote ${rows.length} rows to ${csvPath}`);
-  }
+  if (csvPath) console.log(`  Wrote ${rows.length} rows to ${csvPath}`);
   const shallow = rows.filter((row) => shallowWalks(row, row.list) > 0);
   if (shallow.length === 1) warnIfTooShallow(shallow[0], shallow[0].list);
   if (shallow.length > 1) {
@@ -207,6 +212,7 @@ function runSweep({ cfg, csvPath }: CliOptions): void {
         `${TOO_SHALLOW}, so do not trust those counts.`,
     );
   }
+  return 0;
 }
 
 function runComparison({ cfg, diameters }: CliOptions): void {
@@ -288,8 +294,8 @@ function main(argv: string[]): number {
     console.error("Run 'npm run cli -- --help' to see the options.");
     return 1;
   }
-  if (options.sweep) runSweep(options);
-  else if (options.seeds !== null) runSeedSpread(options, options.seeds);
+  if (options.sweep) return runSweep(options);
+  if (options.seeds !== null) runSeedSpread(options, options.seeds);
   else runComparison(options);
   return 0;
 }
