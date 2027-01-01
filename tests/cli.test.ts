@@ -26,6 +26,8 @@ describe("command line: bad input is refused", { timeout: 30_000 }, () => {
     ["an unknown fluid", ["--fluid", "tea"], /unknown fluid 'tea'/i],
     ["--diameters together with --sweep", ["--sweep", "--diameters", "80"], /cannot take --diameters/],
     ["--gap with a fixed mug height", ["--mode", "fixed-height", "--gap", "12"], /--gap has no effect/],
+    ["a seed count of zero", ["--seeds", "0"], /--seeds must be a whole number from 1 to 1000/],
+    ["--seeds together with --sweep", ["--sweep", "--seeds", "3"], /--seeds works with --diameters/],
   ];
   for (const [name, args, message] of cases) {
     it(name, () => {
@@ -91,5 +93,24 @@ describe("command line: fills too shallow for the model", { timeout: 30_000 }, (
     const run = cli("--sweep", "--volume", "60");
     expect(run.code).toBe(0);
     expect(run.err).toMatch(/warning: 20 widths between 88 and 107 mm/);
+  });
+});
+
+describe("command line: spread across seeds", { timeout: 60_000 }, () => {
+  it("prints the fewest, median and most spills over 5 seeds", () => {
+    const run = cli("--diameters", "60,107", "--seed", "1", "--seeds", "5");
+    expect(run.code).toBe(0);
+    expect(run.err).toBe("");
+    const single = (seed: number) =>
+      [...cli("--diameters", "60,107", "--seed", String(seed)).out.matchAll(/\|\s*(\d+) \/ 120/g)].map((m) => Number(m[1]));
+    const perSeed = [1, 2, 3, 4, 5].map(single);
+    for (const [column, width] of [[0, 60], [1, 107]] as const) {
+      const sorted = perSeed.map((row) => row[column]).sort((a, b) => a - b);
+      const total = sorted.reduce((a, b) => a + b, 0);
+      const row = new RegExp(`^\\s*${width} mm \\|\\s*${sorted[0]} \\|\\s*${sorted[2]} \\|\\s*${sorted[4]} \\| ${total} / 600$`, "m");
+      expect(run.out).toMatch(row);
+    }
+    const more = perSeed.filter((row) => row[1] > row[0]).length;
+    expect(run.out).toContain(`107 mm spilled more than 60 mm on ${more} of 5 seeds`);
   });
 });

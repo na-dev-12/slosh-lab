@@ -38,16 +38,18 @@ Options:
   --pace <pct>                  Walking cadence scaling % (default: 100)
   --strength <pct>              Hand excitation amplitude % (default: 100)
   --seed <int>                  Deterministic PRNG seed (default: 300120)
+  --seeds <n>                   Repeat over n seeds in a row, starting at --seed, and print the spread
   --gravity-only                Omit capillary surface-tension term (sigma/rho)*k^3
   --csv <path>                  Write 48-width sweep summary CSV (with --sweep)
   -h, --help                    Show this help message`;
 
-const VALUE_FLAGS = ["--diameters", "--fluid", "--mode", "--gap", "--volume", "--pace", "--strength", "--seed", "--csv"] as const;
+const VALUE_FLAGS = ["--diameters", "--fluid", "--mode", "--gap", "--volume", "--pace", "--strength", "--seed", "--seeds", "--csv"] as const;
 const SWITCHES = ["--sweep", "--gravity-only", "--help", "-h"] as const;
 const MODES: GeometryMode[] = ["equal-gap", "fixed-height", "equal-tilt"];
 const DEFAULT_DIAMETERS = [60, 70, 80, 90, 104];
 const MIN_DIAMETER_MM = 50;
 const MAX_DIAMETER_MM = 120;
+const MAX_SEEDS = 1000;
 
 type ValueFlag = (typeof VALUE_FLAGS)[number];
 type Switch = (typeof SWITCHES)[number];
@@ -85,9 +87,9 @@ function numberFor(flag: ValueFlag, text: string, rule: "zero or more" | "more t
   return n;
 }
 
-function seedFor(text: string): number {
+function wholeNumberFor(flag: ValueFlag, text: string, min: number, max: number): number {
   const n = text.trim() === "" ? NaN : Number(text);
-  if (!Number.isInteger(n) || n < 0 || n > 4294967295) throw new UsageError(`--seed must be a whole number from 0 to 4294967295, got '${text}'`);
+  if (!Number.isInteger(n) || n < min || n > max) throw new UsageError(`${flag} must be a whole number from ${min} to ${max}, got '${text}'`);
   return n;
 }
 
@@ -107,6 +109,8 @@ interface CliOptions {
   sweep: boolean;
   csvPath: string | null;
   diameters: number[];
+  /** How many seeds in a row to run, or null for the usual single run. */
+  seeds: number | null;
 }
 
 function optionsFrom(values: Map<ValueFlag, string>, switches: Set<Switch>): CliOptions {
@@ -120,6 +124,7 @@ function optionsFrom(values: Map<ValueFlag, string>, switches: Set<Switch>): Cli
   const sweep = switches.has("--sweep");
   if (values.has("--csv") && !sweep) throw new UsageError("--csv only works together with --sweep");
   if (values.has("--diameters") && sweep) throw new UsageError("--sweep always runs every width from 60 to 107 mm, so it cannot take --diameters");
+  if (values.has("--seeds") && sweep) throw new UsageError("--seeds works with --diameters, not with --sweep");
   if (values.has("--gap") && mode === "fixed-height") {
     throw new UsageError(`--gap has no effect with --mode fixed-height, where every mug is ${DEFAULT_CONFIG.fixedHeightMm} mm tall inside`);
   }
@@ -132,7 +137,7 @@ function optionsFrom(values: Map<ValueFlag, string>, switches: Set<Switch>): Cli
     volumeMl: values.has("--volume") ? numberFor("--volume", values.get("--volume")!, "more than zero") : DEFAULT_CONFIG.volumeMl,
     pacePct: values.has("--pace") ? numberFor("--pace", values.get("--pace")!, "more than zero") : 100,
     strengthPct: values.has("--strength") ? numberFor("--strength", values.get("--strength")!, "zero or more") : 100,
-    seed: values.has("--seed") ? seedFor(values.get("--seed")!) : DEFAULT_CONFIG.seed,
+    seed: values.has("--seed") ? wholeNumberFor("--seed", values.get("--seed")!, 0, 4294967295) : DEFAULT_CONFIG.seed,
     includeCapillary: !switches.has("--gravity-only"),
   };
   return {
@@ -140,6 +145,7 @@ function optionsFrom(values: Map<ValueFlag, string>, switches: Set<Switch>): Cli
     sweep,
     csvPath: values.get("--csv") ?? null,
     diameters: values.has("--diameters") ? diametersFor(values.get("--diameters")!) : DEFAULT_DIAMETERS,
+    seeds: values.has("--seeds") ? wholeNumberFor("--seeds", values.get("--seeds")!, 1, Math.min(MAX_SEEDS, 4294967296 - cfg.seed)) : null,
   };
 }
 
@@ -205,6 +211,55 @@ function runComparison({ cfg, diameters }: CliOptions): void {
   for (const { mug, list } of results) warnIfTooShallow(mug, list);
 }
 
+const median = (sorted: number[]) =>
+  sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+
+/** The same comparison on several seeds in a row, so the run-to-run spread is visible. */
+function runSeedSpread({ cfg, diameters }: CliOptions, seeds: number): void {
+  const fluid = FLUID_PRESETS[cfg.fluidId];
+  const mugs = diameters.map((w) => computeMugPhysics(w, cfg));
+  const counts = mugs.map(() => [] as number[]);
+  const shallow = mugs.map(() => 0);
+  for (let i = 0; i < seeds; i++) {
+    const walks = makeWalks(cfg.seed + i, undefined, cfg.pacePct / 100);
+    mugs.forEach((mug, k) => {
+      const list = walks.map((wk) => solveWalkResponse(mug, wk, cfg.strengthPct / 100, false));
+      counts[k].push(list.filter((r) => r.first !== null).length);
+      shallow[k] += shallowWalks(mug, list);
+    });
+  }
+
+  console.log(
+    `Slosh Lab Seed Spread (${fluid.name}, ζ=${fluid.zeta}, ${cfg.volumeMl} ml, mode=${cfg.geometryMode}, seeds ${cfg.seed} to ${cfg.seed + seeds - 1})`,
+  );
+  console.log("Spills per 120 walks, over " + seeds + (seeds === 1 ? " seed" : " seeds"));
+  console.log("Diameter | Fewest | Median |  Most |    Total");
+  console.log("---------+--------+--------+-------+---------");
+  mugs.forEach((mug, k) => {
+    const sorted = [...counts[k]].sort((a, b) => a - b);
+    const total = sorted.reduce((a, b) => a + b, 0);
+    console.log(
+      `${String(mug.width).padStart(5)} mm | ${String(sorted[0]).padStart(6)} | ${String(median(sorted)).padStart(6)} | ${String(sorted[sorted.length - 1]).padStart(5)} | ${total} / ${120 * seeds}`,
+    );
+  });
+  if (mugs.length > 1) {
+    const first = counts[0];
+    const last = counts[counts.length - 1];
+    const more = last.filter((n, i) => n > first[i]).length;
+    const fewer = last.filter((n, i) => n < first[i]).length;
+    console.log(
+      `${mugs[mugs.length - 1].width} mm spilled more than ${mugs[0].width} mm on ${more} of ${seeds} seeds, fewer on ${fewer}, the same on ${seeds - more - fewer}.`,
+    );
+  }
+  mugs.forEach((mug, k) => {
+    if (shallow[k] === 0) return;
+    console.error(
+      `warning: ${mug.width} mm: ${mug.h.toFixed(1)} mm of coffee under ${mug.gap.toFixed(1)} mm of room. ` +
+        `On ${shallow[k]} of ${120 * seeds} walks the rise is at least the depth, ${TOO_SHALLOW}, so do not trust these counts.`,
+    );
+  });
+}
+
 function main(argv: string[]): number {
   let options: CliOptions;
   try {
@@ -221,6 +276,7 @@ function main(argv: string[]): number {
     return 1;
   }
   if (options.sweep) runSweep(options);
+  else if (options.seeds !== null) runSeedSpread(options, options.seeds);
   else runComparison(options);
   return 0;
 }
