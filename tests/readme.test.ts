@@ -48,3 +48,19 @@ describe("the pages show what the command line prints", () => {
     });
   }
 });
+
+describe("references and license", () => {
+  it("links only to the two papers, by their own DOIs", () => {
+    const sources = [...PAGES, "src/App.tsx"].map((file) => fs.readFileSync(path.join(ROOT, file), "utf-8")).join("\n");
+    const dois = [...new Set([...sources.matchAll(/https:\/\/doi\.org\/[^\s)"'<]+/g)].map((match) => match[0]))].sort();
+    expect(dois).toEqual([
+      "https://doi.org/10.1063/1.4907048", // Sauret et al., Damping of liquid sloshing by foams
+      "https://doi.org/10.1103/PhysRevE.85.046117", // Mayer and Krechetnikov, Walking with coffee
+    ]);
+  });
+
+  it("names the same license in package.json and the lockfile", () => {
+    const read = (file: string) => JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf-8"));
+    expect(read("package-lock.json").packages[""].license).toBe(read("package.json").license);
+  });
+});
