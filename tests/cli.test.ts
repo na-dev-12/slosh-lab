@@ -62,3 +62,23 @@ describe("command line: good input", { timeout: 30_000 }, () => {
     expect(run.out).toMatch(/--diameters/);
   });
 });
+
+describe("command line: fills too shallow for the model", { timeout: 30_000 }, () => {
+  it("warns when the coffee would have to uncover the mug floor to reach the rim", () => {
+    const run = cli("--diameters", "104", "--volume", "60");
+    expect(run.code).toBe(0);
+    expect(run.out).toMatch(/104 mm \|\s+7\.1 mm \| 10\.0 mm/);
+    expect(run.err).toMatch(/warning: 104 mm: 7\.1 mm of coffee under 10\.0 mm of room\. On 120 of 120 walks/);
+  });
+
+  it("stays quiet for the default 300 ml", () => {
+    const run = cli("--diameters", "60,107");
+    expect(run.err).toBe("");
+  });
+
+  it("warns in a sweep too", () => {
+    const run = cli("--sweep", "--volume", "60");
+    expect(run.code).toBe(0);
+    expect(run.err).toMatch(/warning: 20 widths between 88 and 107 mm/);
+  });
+});

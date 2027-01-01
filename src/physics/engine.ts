@@ -443,6 +443,15 @@ export function solveWalkResponse(
 }
 
 /**
+ * True when a walk takes the model out of its range. The surface tilts about the middle of the mug,
+ * so a rise at one wall is a drop at the other. If the rise the result rests on (the rim gap for a
+ * spill, the peak otherwise) is as large as the fill depth, the low side would be at the mug floor.
+ */
+export function uncoversFloor(mug: MugPhysics, response: WalkResponse): boolean {
+  return Math.min(response.peak, mug.gap) >= mug.h;
+}
+
+/**
  * Independent 4th-order Runge-Kutta solver for the exact (1,1) modal + quasi-static tilt system:
  *   y_11'' + 2*zeta*w*y_11' + w^2*y_11 = -Gamma_11 * w^2 * (R / g) * a(t)
  *   y_wall(t) = y_11(t) + (1 - Gamma_11) * (-R / g) * a(t)

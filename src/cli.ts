@@ -15,9 +15,12 @@ import {
   makeWalks,
   runWidthSweep,
   solveWalkResponse,
+  uncoversFloor,
   type FluidId,
   type GeometryMode,
+  type MugPhysics,
   type SimulationConfig,
+  type WalkResponse,
 } from "./physics/engine";
 
 const HELP = `Slosh Lab CLI — Cylindrical Fluid-Slosh Resonance & Foam-Damping Simulator
@@ -140,6 +143,20 @@ function optionsFrom(values: Map<ValueFlag, string>, switches: Set<Switch>): Cli
   };
 }
 
+const TOO_SHALLOW = "which would uncover the mug floor. The model does not cover that";
+
+/** How many walks take this mug out of the model's range because the coffee is too shallow. */
+const shallowWalks = (mug: MugPhysics, list: WalkResponse[]) => list.filter((r) => uncoversFloor(mug, r)).length;
+
+function warnIfTooShallow(mug: MugPhysics, list: WalkResponse[]): void {
+  const walks = shallowWalks(mug, list);
+  if (walks === 0) return;
+  console.error(
+    `warning: ${mug.width} mm: ${mug.h.toFixed(1)} mm of coffee under ${mug.gap.toFixed(1)} mm of room. ` +
+      `On ${walks} of ${list.length} walks the rise is at least the depth, ${TOO_SHALLOW}, so do not trust this count.`,
+  );
+}
+
 function runSweep({ cfg, csvPath }: CliOptions): void {
   const fluid = FLUID_PRESETS[cfg.fluidId];
   const rows = runWidthSweep(makeWalks(cfg.seed, undefined, cfg.pacePct / 100), cfg);
@@ -159,6 +176,14 @@ function runSweep({ cfg, csvPath }: CliOptions): void {
     fs.writeFileSync(csvPath, lines.join("\n") + "\n", "utf-8");
     console.log(`  Wrote ${rows.length} rows to ${csvPath}`);
   }
+  const shallow = rows.filter((row) => shallowWalks(row, row.list) > 0);
+  if (shallow.length === 1) warnIfTooShallow(shallow[0], shallow[0].list);
+  if (shallow.length > 1) {
+    console.error(
+      `warning: ${shallow.length} widths between ${shallow[0].width} and ${shallow[shallow.length - 1].width} mm have coffee so shallow that the rise is at least the depth, ` +
+        `${TOO_SHALLOW}, so do not trust those counts.`,
+    );
+  }
 }
 
 function runComparison({ cfg, diameters }: CliOptions): void {
@@ -167,14 +192,17 @@ function runComparison({ cfg, diameters }: CliOptions): void {
   console.log(`Slosh Lab Comparison (${fluid.name}, ζ=${fluid.zeta}, ${cfg.volumeMl} ml, mode=${cfg.geometryMode}, seed=${cfg.seed})`);
   console.log("Diameter | Fill Depth | Rim Gap |  f_11 (Hz) | Bond Bo | Spills / 120");
   console.log("---------+------------+---------+------------+---------+-------------");
-  for (const w of diameters) {
-    const m = computeMugPhysics(w, cfg);
-    const list = walks.map((wk) => solveWalkResponse(m, wk, cfg.strengthPct / 100, false));
+  const results = diameters.map((w) => {
+    const mug = computeMugPhysics(w, cfg);
+    return { mug, list: walks.map((wk) => solveWalkResponse(mug, wk, cfg.strengthPct / 100, false)) };
+  });
+  for (const { mug: m, list } of results) {
     const spills = list.filter((r) => r.first !== null).length;
     console.log(
-      `${String(w).padStart(5)} mm | ${m.h.toFixed(1).padStart(7)} mm | ${m.gap.toFixed(1).padStart(4)} mm | ${m.hz.toFixed(3).padStart(7)} Hz | ${m.bondNumber.toFixed(0).padStart(7)} | ${String(spills).padStart(3)} / 120 (${((100 * spills) / 120).toFixed(1)}%)`,
+      `${String(m.width).padStart(5)} mm | ${m.h.toFixed(1).padStart(7)} mm | ${m.gap.toFixed(1).padStart(4)} mm | ${m.hz.toFixed(3).padStart(7)} Hz | ${m.bondNumber.toFixed(0).padStart(7)} | ${String(spills).padStart(3)} / 120 (${((100 * spills) / 120).toFixed(1)}%)`,
     );
   }
+  for (const { mug, list } of results) warnIfTooShallow(mug, list);
 }
 
 function main(argv: string[]): number {
