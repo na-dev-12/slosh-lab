@@ -39,7 +39,7 @@ Tilt the coffee by the same angle and it climbs higher up the wall of a wider mu
 
 The slosh rate matters once every mug is allowed the same tilt: `--mode equal-tilt` gives each mug room in proportion to its width. Then the 77 mm mug is worst at 94 of 120, and the 107 mm mug drops to 17. Coffee in a 77 mm mug rocks 3.46 times a second, and part of the hand's motion comes at twice the step rate, mostly 3.0 to 3.7 times a second.
 
-`--seeds 100` reruns on 100 random seeds. The 107 mm mug spilled more than the 60 mm mug on all 100. That 94 was a high: the 77 mm median is 79.
+`--seeds 100` reruns on 100 seeds in a row. The 107 mm mug spilled more than the 60 mm mug on all 100. That 94 was a high: the 77 mm median is 79.
 
 ## What it models
 
