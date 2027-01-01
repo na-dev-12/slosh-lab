@@ -35,7 +35,7 @@ const all = PAGES.flatMap(examples);
 // A run over 100 seeds takes about half a minute, too slow for this suite.
 const quick = all.filter((example) => !example.args.includes("--seeds"));
 
-describe("the pages show what the command line prints", { timeout: 60_000 }, () => {
+describe("the pages show what the command line prints", () => {
   it("finds the examples", () => {
     expect(all.length).toBeGreaterThanOrEqual(5);
     expect(quick.some((example) => example.page === "README.md")).toBe(true);

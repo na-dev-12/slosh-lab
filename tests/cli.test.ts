@@ -10,7 +10,7 @@ function cli(...args: string[]) {
   return { code: run.status, out: run.stdout, err: run.stderr };
 }
 
-describe("command line: bad input is refused", { timeout: 30_000 }, () => {
+describe("command line: bad input is refused", () => {
   const cases: Array<[string, string[], RegExp]> = [
     ["a gap that is not a number", ["--diameters", "80", "--gap", "abc"], /--gap must be a number/],
     ["a negative gap", ["--diameters", "80", "--gap", "-10"], /--gap must be zero or more/],
@@ -39,7 +39,7 @@ describe("command line: bad input is refused", { timeout: 30_000 }, () => {
   }
 });
 
-describe("command line: good input", { timeout: 30_000 }, () => {
+describe("command line: good input", () => {
   it("prints the default-seed counts for 60, 80 and 107 mm", () => {
     const run = cli("--diameters", "60,80,107");
     expect(run.code).toBe(0);
@@ -76,7 +76,7 @@ describe("command line: good input", { timeout: 30_000 }, () => {
   });
 });
 
-describe("command line: fills too shallow for the model", { timeout: 30_000 }, () => {
+describe("command line: fills too shallow for the model", () => {
   it("warns when the coffee would have to uncover the mug floor to reach the rim", () => {
     const run = cli("--diameters", "104", "--volume", "60");
     expect(run.code).toBe(0);
