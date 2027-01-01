@@ -10,7 +10,7 @@ for (const vp of [
   test.describe(`Slosh Lab (${vp.name} ${vp.width}x${vp.height})`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
-    test("verifies all 4 views, foam damping, fixed-height toggle, a11y labels, and zero overflow/errors", async ({ page }) => {
+    test("all four views, the fluid presets, the three geometry modes, labels, no sideways scroll, no console errors", async ({ page }) => {
       const consoleErrors: string[] = [];
       const failedRequests: string[] = [];
       page.on("console", (msg) => {
@@ -30,7 +30,7 @@ for (const vp of [
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(2);
 
-      // Test Restart walk works cleanly DURING active playback (must reset to ~0s, not snap back to 4s)
+      // Restart during playback goes back to about 0 s
       await page.getByRole("button", { name: "Play", exact: true }).click();
       await page.waitForTimeout(200);
       await page.getByRole("button", { name: "Restart walk", exact: true }).click();
@@ -40,7 +40,7 @@ for (const vp of [
       expect(secs).toBeLessThan(1.2);
       await page.getByRole("button", { name: "Pause", exact: true }).click();
 
-      // Test Sauret foam damping live (Latte)
+      // Latte preset
       await page.getByRole("button", { name: "Latte", exact: true }).click();
       await expect(page.getByRole("button", { name: "Latte", exact: true })).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByText("70mm: 0/120")).toBeVisible();
@@ -51,7 +51,7 @@ for (const vp of [
       await page.getByRole("button", { name: "Coffee", exact: true }).click();
       await expect(page.getByRole("button", { name: "Coffee", exact: true })).toHaveAttribute("aria-pressed", "true");
 
-      // Test 2D Bessel cross section view
+      // 2D cross section
       await page.getByRole("button", { name: "Section", exact: true }).click();
       await expect(page.getByRole("button", { name: "Section", exact: true })).toHaveAttribute("aria-pressed", "true");
       await expect(page.locator("svg[aria-label*='Bessel J1 cross section']").first()).toBeVisible();
@@ -61,10 +61,16 @@ for (const vp of [
       }
       await page.getByRole("button", { name: "3D", exact: true }).click();
 
-      // Test Equal Gap vs Fixed Height toggle
+      // Geometry modes: equal gap, fixed height, equal tilt, and back
       await page.getByRole("button", { name: /Equal 10 mm Gap/i }).click();
       await expect(page.getByRole("button", { name: /Fixed 118 mm Height/i })).toBeVisible();
       await page.getByRole("button", { name: /Fixed 118 mm Height/i }).click();
+      await expect(page.getByRole("button", { name: /Equal Tilt \(10 mm at 80 mm\)/i })).toBeVisible();
+      await expect(page.getByText("90mm: 63/120")).toBeVisible();
+      await expect(page.getByText("70mm: 82/120")).toBeVisible();
+      await page.getByRole("button", { name: /Equal Tilt \(10 mm at 80 mm\)/i }).click();
+      await expect(page.getByRole("button", { name: /Equal 10 mm Gap/i })).toBeVisible();
+      await expect(page.getByText("90mm: 90/120")).toBeVisible();
 
       // Tab 2: 48 Widths
       await page.getByRole("button", { name: "48 Widths" }).click();
@@ -82,7 +88,7 @@ for (const vp of [
 
       // Tab 3: Resonance
       await page.getByRole("button", { name: "Resonance" }).click();
-      await expect(page.getByText("Fluid Resonance & Foam Damping Physics")).toBeVisible();
+      await expect(page.getByText("Why the mug width matters")).toBeVisible();
       await expect(page.getByText("● Latte Foam (ζ=0.18)")).toBeVisible();
       await page.waitForTimeout(300);
       if (SHOT_DIR) {
@@ -90,12 +96,12 @@ for (const vp of [
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(2);
 
-      // Tab 4: 120 Walks — verify accessible labels on walks 10..120
+      // Tab 4: 120 Walks, with a label on every walk button
       await page.getByRole("button", { name: "120 Walks" }).click();
       const walk10 = page.locator(".trips button").nth(9);
-      expect(await walk10.getAttribute("aria-label")).toMatch(/^Walk 10 — /);
+      expect(await walk10.getAttribute("aria-label")).toMatch(/^Walk 10: /);
       const walk120 = page.locator(".trips button").nth(119);
-      expect(await walk120.getAttribute("aria-label")).toMatch(/^Walk 120 — /);
+      expect(await walk120.getAttribute("aria-label")).toMatch(/^Walk 120: /);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(2);
 
       // Controls dialog
