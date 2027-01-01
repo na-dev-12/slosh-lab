@@ -2,7 +2,7 @@
   "name": "slosh-lab",
   "version": "1.0.0",
   "private": false,
-  "description": "Interactive cylindrical fluid-slosh resonance simulator & 3D WebGL workbench grounded in Mayer & Krechetnikov (2012) and Sauret et al. (2015) foam-damping physics.",
+  "description": "Counts how often coffee passes the rim of round mugs of different widths over the same 120 simulated walks. Browser app and command line.",
   "type": "module",
   "author": "Nabil Azim",
   "license": "Apache-2.0",
