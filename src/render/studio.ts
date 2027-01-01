@@ -270,7 +270,7 @@ export function createMugStudio(
   tubeGeo.computeVertexNormals();
   addMesh(tubeGeo, ear);
 
-  // Exact Bessel J1(xi_11 * r/R) free surface disk
+  // Coffee surface, drawn in the shape of the first slosh mode, J1(xi_11 * r/R)
   const circleGeo = new THREE.RingGeometry(0.001, R + 0.015, 128, 34);
   circleGeo.rotateX(-Math.PI / 2);
   addMesh(circleGeo, liquid);
