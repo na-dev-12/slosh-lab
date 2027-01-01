@@ -1,6 +1,6 @@
 # Slosh Lab
 
-I came across posts on X about coffee slosh, so I wanted to try my own spin and find out whether a wider mug spills more. In my model it does. A 107 mm mug spilled on 109 of 120 simulated walks. A 60 mm mug spilled on 10.
+I came across posts on X about coffee slosh, so I wanted to try my own spin and find out whether a wider mug spills more. In my model it does, when every mug has the same room below the rim. A 107 mm mug spilled on 109 of 120 simulated walks. A 60 mm mug spilled on 10.
 
 Slosh Lab carries round mugs of different widths across the same 120 simulated walks and counts the walks where the coffee passes the rim, in the browser or from the command line. It is a toy model for curious people, not a way to choose a mug.
 
@@ -37,9 +37,11 @@ Every mug holds 300 ml with 10 mm of room below the rim. The slosh rate is how m
 
 Tilt the coffee by the same angle and it climbs higher up the wall of a wider mug, so the same 10 mm runs out sooner. An earlier version of this README credited the narrow mug's faster slosh rate, so I swapped the rates. The 107 mm mug with the 60 mm rate still spilled on 110 of 120 walks. The 60 mm mug with the 107 mm rate spilled on none.
 
-The slosh rate matters once every mug is allowed the same tilt: `--mode equal-tilt` gives each mug room in proportion to its width. Then the 77 mm mug is worst at 94 of 120, and the 107 mm mug drops to 17. Coffee in a 77 mm mug rocks 3.46 times a second, and part of the hand's motion comes at twice the step rate, mostly 3.0 to 3.7 times a second.
+The slosh rate shows up once every mug is allowed the same tilt: `--mode equal-tilt` gives each mug room in proportion to its width. Then the 77 mm mug is worst at 94 of 120, and the 107 mm mug drops to 17. Coffee in a 77 mm mug rocks 3.46 times a second, and part of the hand's motion comes at twice the step rate, mostly 3.0 to 3.7 times a second.
 
 `--seeds 100` reruns on 100 seeds in a row. The default seed is kind to the narrow mug: across 100 seeds it spilled on 9 to 29 walks, against 101 to 118 for the 107 mm mug, which lost on every seed. Under equal tilt the 77 mm median is 79, not 94.
+
+Make every mug the same height instead, 118 mm inside (`--mode fixed-height`), and the wide mugs have so much room that only the 60 mm mug spills, on 3 of 120 walks.
 
 ## What it models
 
