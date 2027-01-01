@@ -12,7 +12,7 @@ Open `http://127.0.0.1:5175` in your browser. It runs locally in the browser wit
 - 3D view (`src/render/studio.ts`): custom GLSL porcelain shading, a Bessel $J_1(k_{11} r)\cos\theta$ animated free surface, fluid-reactive foam and crema rendering, a drag-to-orbit camera, plus a 2D cross-section view and an automatic fallback when WebGL is not available.
 - 48 widths by 120 walks, 5,760 runs (`src/physics/engine.ts`): a deterministic seed (`300120`) pairs identical 8-meter walks across 60 to 107 mm diameters, with 1-click CSV export.
 - Resonance tab: plots $f_{11}(D)$ against the step rate of the walks and twice the step rate, beside the amplification curves for Water, Black Coffee, Espresso + Crema, and Latte Foam.
-- Controls: coffee volume, rim gap, the three geometry rules (equal rim gap, fixed mug height, equal tilt), step rate, hand motion, surface tension on or off, and a new seed.
+- Controls: coffee volume, rim gap, the three geometry rules (equal rim gap, fixed mug height, equal tilt), step rate, hand motion, surface tension on or off, and a new seed. A red line appears when the coffee is too shallow for the model.
 - Command line (`src/cli.ts`): run custom diameter sweeps or export CSVs directly from Node.
 
 The app is built with React, Vite and three.js.

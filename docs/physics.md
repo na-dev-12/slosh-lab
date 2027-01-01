@@ -117,7 +117,7 @@ Diameter | Fewest | Median |  Most | All walks
 
 The solver models linear, small-to-moderate amplitude first-mode sloshing up to spill onset. It intentionally omits nonlinear wave breaking, wrist-tilt compensation, vertical bounce parametric excitation (Faraday waves), and liquid volume loss after the first rim crossing.
 
-When the coffee is shallower than the wave is tall, the wave would uncover the floor of the mug and the model no longer applies. The command line prints a warning in that case instead of a count you might trust.
+When the coffee is shallower than the wave is tall, the wave would uncover the floor of the mug and the model no longer applies. The command line and the app both say so when that happens, because the count beside the warning cannot be trusted.
 
 ## References
 
