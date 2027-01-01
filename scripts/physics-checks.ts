@@ -264,6 +264,18 @@ export const CHECKS: Check[] = [
     },
   },
   {
+    name: "same tilt allowance for every mug",
+    run: (e) => {
+      // Room below the rim in proportion to width (10 mm at 80 mm). What is left is the match between slosh rate and steps.
+      const cfg: EngineModule.SimulationConfig = { ...e.DEFAULT_CONFIG, geometryMode: "equal-tilt" };
+      const got = [60, 77, 107].map((w) => spillCount(e, w, cfg));
+      const want = [52, 94, 17];
+      const gaps = [60, 80, 107].map((w) => e.computeMugPhysics(w, cfg).gap);
+      const gapsOk = Math.abs(gaps[0] - 7.5) < 1e-9 && Math.abs(gaps[1] - 10) < 1e-9 && Math.abs(gaps[2] - 13.375) < 1e-9;
+      return verdict(gapsOk && got.every((n, i) => n === want[i]), `60 mm ${got[0]}/120, 77 mm ${got[1]}/120, 107 mm ${got[2]}/120 with ${gaps.map((g) => g.toFixed(1)).join(", ")} mm of room at 60, 80, 107 mm`);
+    },
+  },
+  {
     name: "more room, fewer spills",
     run: (e) => {
       const totals = [8, 10, 14].map((gapMm) => sweepTotal(e, { ...e.DEFAULT_CONFIG, gapMm }));

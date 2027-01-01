@@ -56,6 +56,17 @@ describe("command line: good input", { timeout: 30_000 }, () => {
     expect([...run.out.matchAll(/^\s*(\d+) mm \|/gm)].map((m) => Number(m[1]))).toEqual([60, 70, 80, 90, 104]);
   });
 
+  it("gives every mug the same tilt allowance with --mode equal-tilt", () => {
+    const run = cli("--mode", "equal-tilt", "--diameters", "60,77,107");
+    expect(run.code).toBe(0);
+    const rows = [...run.out.matchAll(/^\s*(\d+) mm \|[^|]*\|\s*([\d.]+) mm \|.*\|\s*(\d+) \/ 120/gm)].map((m) => [Number(m[1]), Number(m[2]), Number(m[3])]);
+    expect(rows).toEqual([
+      [60, 7.5, 52],
+      [77, 9.6, 94],
+      [107, 13.4, 17],
+    ]);
+  });
+
   it("prints help and exits 0", () => {
     const run = cli("--help");
     expect(run.code).toBe(0);

@@ -56,6 +56,11 @@ const PLANTED_BUGS: PlantedBug[] = [
   { name: "hand swing doubled", find: "0.0055 * Math.sin(phase)", replace: "0.011 * Math.sin(phase)" },
   { name: "walk-to-walk spread removed", find: "export const DEFAULT_SPREAD = 0.277;", replace: "export const DEFAULT_SPREAD = 0;" },
   {
+    name: "equal-tilt room not scaled with width",
+    find: "const tiltGap = (cfg.gapMm * widthMm) / EQUAL_TILT_REFERENCE_MM;",
+    replace: "const tiltGap = cfg.gapMm;",
+  },
+  {
     name: "spill needs 1.4 times the gap",
     find: "if (first === null && rise2 > gap2) {",
     replace: "if (first === null && rise2 > 2 * gap2) {",

@@ -33,7 +33,13 @@ export const DEFAULT_FIXED_HEIGHT_MM = 118;
 export const DIAMETERS_MM: number[] = Array.from({ length: 48 }, (_, i) => 60 + i);
 
 export type FluidId = "coffee" | "water" | "espresso" | "latte";
-export type GeometryMode = "equal-gap" | "fixed-height";
+export type GeometryMode = "equal-gap" | "fixed-height" | "equal-tilt";
+
+/**
+ * In equal-tilt mode the rim gap grows in proportion to the width, so every mug can tilt the coffee
+ * surface by the same angle before it reaches the rim. gapMm is the gap of a mug this wide.
+ */
+export const EQUAL_TILT_REFERENCE_MM = 80;
 
 export interface FluidPreset {
   id: FluidId;
@@ -244,8 +250,10 @@ export function computeMugPhysics(widthMm: number, cfg: SimulationConfig = DEFAU
   const bondNumber = (fluid.rho * GRAVITY * rM * rM) / fluid.sigma;
 
   const overflowsAtRest = cfg.geometryMode === "fixed-height" && h >= cfg.fixedHeightMm;
-  const insideHeightMm = cfg.geometryMode === "fixed-height" ? cfg.fixedHeightMm : h + cfg.gapMm;
-  const gap = cfg.geometryMode === "fixed-height" ? Math.max(0, cfg.fixedHeightMm - h) : cfg.gapMm;
+  const tiltGap = (cfg.gapMm * widthMm) / EQUAL_TILT_REFERENCE_MM;
+  const openGap = cfg.geometryMode === "equal-tilt" ? tiltGap : cfg.gapMm;
+  const insideHeightMm = cfg.geometryMode === "fixed-height" ? cfg.fixedHeightMm : h + openGap;
+  const gap = cfg.geometryMode === "fixed-height" ? Math.max(0, cfg.fixedHeightMm - h) : openGap;
   const capacityMl = (insideHeightMm * Math.PI * r * r) / 1000;
 
   return {

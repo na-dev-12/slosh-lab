@@ -32,7 +32,7 @@ Options:
   --diameters 60,70,80,90,104   Comma-separated inner diameters in mm (50–120)
   --sweep                       Run full 48-width × 120-walk (5,760-trial) sweep
   --fluid coffee|water|espresso|latte   Fluid & foam damping preset (default: coffee)
-  --mode equal-gap|fixed-height Geometry mode (default: equal-gap)
+  --mode equal-gap|fixed-height|equal-tilt   Geometry mode (default: equal-gap)
   --gap <mm>                    Initial rim headspace in mm (default: 10)
   --volume <ml>                 Liquid volume in ml (default: 300)
   --pace <pct>                  Walking cadence scaling % (default: 100)
@@ -44,7 +44,7 @@ Options:
 
 const VALUE_FLAGS = ["--diameters", "--fluid", "--mode", "--gap", "--volume", "--pace", "--strength", "--seed", "--csv"] as const;
 const SWITCHES = ["--sweep", "--gravity-only", "--help", "-h"] as const;
-const MODES: GeometryMode[] = ["equal-gap", "fixed-height"];
+const MODES: GeometryMode[] = ["equal-gap", "fixed-height", "equal-tilt"];
 const DEFAULT_DIAMETERS = [60, 70, 80, 90, 104];
 const MIN_DIAMETER_MM = 50;
 const MAX_DIAMETER_MM = 120;
