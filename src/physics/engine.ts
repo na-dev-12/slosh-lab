@@ -7,7 +7,8 @@
  *  - Slosh rate, after Mayer & Krechetnikov, Physical Review E 85, 046117 (2012):
  *      omega_11^2 = (g * k + (sigma / rho) * k^3) * tanh(k * h),  k = xi_11 / R
  *  - How hard a sideways push drives that mode. Gamma_11 = 2 / (xi_11^2 - 1), about 0.8368, is the
- *    share of a flat tilt that the first mode carries (see Abramson, NASA SP-106, 1966). The rest,
+ *    share of a flat tilt that the first mode carries (see Abramson, NASA SP-106, 1966, and Ibrahim,
+ *    Liquid Sloshing Dynamics, 2005). The rest,
  *    (1 - Gamma_11) * (-R * a(t) / g), is added back as a tilt that follows the push at once, so a
  *    steady push a0 still settles at the flat-tilt answer -R * a0 / g.
  *  - Damping. Sauret, Boulogne, Cappello, Dressaire & Stone, Physics of Fluids 27, 022103 (2015)
