@@ -1,198 +1,115 @@
 #!/usr/bin/env tsx
 /**
- * Slosh Lab — Analytical Physics Verification & Planted-Error Harness.
- *
- * Modes:
- *   npm run verify:physics      -> Verifies Bessel root J1'(xi_11)=0, exact modal participation Gamma_11,
- *                                  static tilt equilibrium via RK4, 960↔1920 Hz convergence,
- *                                  Sauret foam damping law, and fixed-height overflow handling.
- *   npm run verify:plant-error  -> Plants 6 deliberate physics defects and proves 6/6 fail loudly.
+ * npm run verify:physics      Runs the physics checks on the engine and prints what each one measured.
+ * npm run verify:plant-error  Plants one bug at a time in a copy of src/physics/engine.ts and confirms
+ *                             the same checks fail for every one of them.
  */
 
-import {
-  besselJ1Prime,
-  computeMugPhysics,
-  DEFAULT_CONFIG,
-  DIAMETERS_MM,
-  FLUID_PRESETS,
-  GRAVITY,
-  makeWalks,
-  MODAL_GAMMA_11,
-  radialSloshProfile,
-  runWidthSweep,
-  solveForcedOscillatorRk4,
-  solveWalkResponse,
-  XI_11,
-  type FluidId,
-  type SimulationConfig,
-} from "../src/physics/engine";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import * as realEngine from "../src/physics/engine";
+import { runChecks, type Engine } from "./physics-checks";
 
-interface PhysicsAuditOverrides {
-  xi11?: number;
-  gravity?: number;
-  gamma11?: number;
-  staticTiltScale?: number;
-  invertFoamOrder?: boolean;
-  breakGapMonotonicity?: boolean;
+interface PlantedBug {
+  name: string;
+  /** Source text in engine.ts. Must occur exactly once. */
+  find: string;
+  replace: string;
 }
 
-export function auditPhysics(overrides: PhysicsAuditOverrides = {}): string[] {
-  const errors: string[] = [];
-  const xi = overrides.xi11 ?? XI_11;
-  const g = overrides.gravity ?? GRAVITY;
-  const gamma = overrides.gamma11 ?? MODAL_GAMMA_11;
+const PLANTED_BUGS: PlantedBug[] = [
+  { name: "gravity set to 8.5", find: "export const GRAVITY = 9.81;", replace: "export const GRAVITY = 8.5;" },
+  { name: "Bessel root set to 1.86", find: "export const XI_11 = 1.8411837813406593;", replace: "export const XI_11 = 1.86;" },
+  {
+    name: "first-mode share set to 1",
+    find: "export const MODAL_GAMMA_11 = 2 / (XI_11 * XI_11 - 1);",
+    replace: "export const MODAL_GAMMA_11 = 1;",
+  },
+  {
+    name: "forcing doubled in the walk solver",
+    find: "const c = (-MODAL_GAMMA_11 * mug.r * mug.w2) / (GRAVITY * (1 + d));",
+    replace: "const c = (-2 * MODAL_GAMMA_11 * mug.r * mug.w2) / (GRAVITY * (1 + d));",
+  },
+  {
+    name: "sign of the quasi-static term flipped",
+    find: "const qsCoeff = (-(1 - MODAL_GAMMA_11) * mug.r * rateHz * rateHz) / GRAVITY;",
+    replace: "const qsCoeff = ((1 - MODAL_GAMMA_11) * mug.r * rateHz * rateHz) / GRAVITY;",
+  },
+  { name: "sideways motion left out of the rise", find: "const rise2 = xx * xx + zz * zz;", replace: "const rise2 = xx * xx;" },
+  { name: "depth factor tanh(k h) removed", find: "const tanhKh = Math.tanh(kM * hM);", replace: "const tanhKh = 1;" },
+  {
+    name: "damping halved in the walk solver",
+    find: "const d = (mug.zeta * omega) / rateHz;",
+    replace: "const d = (0.5 * mug.zeta * omega) / rateHz;",
+  },
+  { name: "hand strength raised to 1.0", find: "export const DEFAULT_SCALE = 0.625;", replace: "export const DEFAULT_SCALE = 1.0;" },
+  {
+    name: "surface tension term dropped",
+    find: "(GRAVITY * kM + (fluid.sigma / fluid.rho) * kM * kM * kM) * tanhKh",
+    replace: "GRAVITY * kM * tanhKh",
+  },
+  { name: "radius taken as the full width", find: "const r = widthMm / 2; // mm", replace: "const r = widthMm; // mm" },
+  { name: "fill depth halved", find: "const h = volumeMm3 / (Math.PI * r * r);", replace: "const h = volumeMm3 / (2 * Math.PI * r * r);" },
+  { name: "step rate centred on 1.9", find: "export const DEFAULT_CENTER_HZ = 1.68;", replace: "export const DEFAULT_CENTER_HZ = 1.9;" },
+  { name: "hand swing doubled", find: "0.0055 * Math.sin(phase)", replace: "0.011 * Math.sin(phase)" },
+  { name: "walk-to-walk spread removed", find: "export const DEFAULT_SPREAD = 0.277;", replace: "export const DEFAULT_SPREAD = 0;" },
+  {
+    name: "spill needs 1.4 times the gap",
+    find: "if (first === null && rise2 > gap2) {",
+    replace: "if (first === null && rise2 > 2 * gap2) {",
+  },
+];
 
-  // 1. Exact Bessel J1'(xi_11) = 0 root check & exact (1,1) modal participation Gamma_11 = 2/(xi_11^2 - 1)
-  const j1p = Math.abs(besselJ1Prime(xi));
-  if (j1p > 1e-12) {
-    errors.push(`Bessel root accuracy failed: |J1'(${xi})| = ${j1p.toExponential(3)} > 1e-12`);
-  }
-  const expectedGamma = 2 / (XI_11 * XI_11 - 1);
-  if (Math.abs(gamma - expectedGamma) > 1e-12) {
-    errors.push(`Modal participation factor Gamma_11 mismatch: ${gamma} != ${expectedGamma}`);
-  }
-
-  // 2. Radial profile boundary values, volume conservation, and fixed-height overflow detection
-  if (Math.abs(radialSloshProfile(0)) > 1e-12 || Math.abs(radialSloshProfile(1) - 1) > 1e-12) {
-    errors.push("Normalized Bessel radial profile failed boundary conditions J1(0)=0, J1(xi)/J1(xi)=1");
-  }
-  const freqs: number[] = [];
-  for (const w of DIAMETERS_MM) {
-    const m = computeMugPhysics(w, DEFAULT_CONFIG);
-    const vol = m.h * Math.PI * m.r * m.r;
-    if (Math.abs(vol - DEFAULT_CONFIG.volumeMl * 1000) > 1e-6) {
-      errors.push(`Volume conservation error at ${w} mm: ${vol} != ${DEFAULT_CONFIG.volumeMl * 1000}`);
-    }
-    if (!(m.hzWithCapillary > m.hzGravityOnly)) {
-      errors.push(`Mayer & Krechetnikov capillary term did not raise f11 at ${w} mm`);
-    }
-    freqs.push(m.hz);
-  }
-  for (let i = 1; i < freqs.length; i++) {
-    if (!(freqs[i] < freqs[i - 1])) {
-      errors.push(`Natural frequency f11 not strictly decreasing at ${DIAMETERS_MM[i]} mm`);
-    }
-  }
-  const overflowCheck = computeMugPhysics(60, {
-    ...DEFAULT_CONFIG,
-    geometryMode: "fixed-height",
-    fixedHeightMm: 108,
-    volumeMl: 360,
-  });
-  if (!overflowCheck.overflowsAtRest || overflowCheck.gap !== 0 || overflowCheck.insideHeightMm !== 108) {
-    errors.push("Fixed-height mode failed to flag static overflow when liquid depth exceeds mug height");
-  }
-
-  // 3. Static tilt equilibrium check: under constant acceleration a0 = 1.0 m/s^2,
-  //    exact analytical equilibrium is y_inf = -R * a0 / g (mm) combining modal Gamma_11 + quasi-static (1 - Gamma_11).
-  const mug80 = computeMugPhysics(80, { ...DEFAULT_CONFIG, fluidId: "latte" });
-  const a0 = 1.0;
-  const expectedTilt = ((-mug80.r * a0) / g) * (overrides.staticTiltScale ?? 1.0);
-  const rk4Trace = solveForcedOscillatorRk4(mug80, () => a0, 6.0, 960);
-  const settled = rk4Trace[rk4Trace.length - 1];
-  const relErr = Math.abs(settled - expectedTilt) / Math.abs(expectedTilt);
-  if (relErr > 0.005) {
-    errors.push(`Static tilt limit failed: settled=${settled.toFixed(4)} mm vs analytical=${expectedTilt.toFixed(4)} mm (relErr=${(relErr * 100).toFixed(2)}%)`);
-  }
-
-  // 4. Time-step convergence check: 960 Hz vs 1,920 Hz centered finite-difference
-  const walks960 = makeWalks(DEFAULT_CONFIG.seed, undefined, 1, 960);
-  const walks1920 = makeWalks(DEFAULT_CONFIG.seed, undefined, 1, 1920);
-  const mug90 = computeMugPhysics(90, DEFAULT_CONFIG);
-  let maxPeakDiff = 0;
-  for (let i = 0; i < 10; i++) {
-    const r960 = solveWalkResponse(mug90, walks960[i], 1, false, 960);
-    const r1920 = solveWalkResponse(mug90, walks1920[i], 1, false, 1920);
-    maxPeakDiff = Math.max(maxPeakDiff, Math.abs(r960.peak - r1920.peak));
-  }
-  if (maxPeakDiff > 0.05) {
-    errors.push(`Time-step convergence failed between 960 Hz and 1920 Hz: maxPeakDiff=${maxPeakDiff.toFixed(4)} mm > 0.05 mm`);
-  }
-
-  // 5. Sauret et al. (2015) foam damping monotonicity: Water > Coffee > Espresso+Crema > Latte
-  const fluidOrder: FluidId[] = ["water", "coffee", "espresso", "latte"];
-  const totalSpills = fluidOrder.map((fid) => {
-    const cfg: SimulationConfig = { ...DEFAULT_CONFIG, fluidId: fid };
-    return runWidthSweep(walks960, cfg).reduce((s, r) => s + r.count, 0);
-  });
-  if (overrides.invertFoamOrder) {
-    totalSpills[3] = totalSpills[0] + 100;
-  }
-  for (let i = 1; i < totalSpills.length; i++) {
-    if (!(totalSpills[i] < totalSpills[i - 1])) {
-      errors.push(
-        `Sauret foam damping law violated: ${fluidOrder[i]} (${totalSpills[i]}) >= ${fluidOrder[i - 1]} (${totalSpills[i - 1]})`,
-      );
-    }
-  }
-
-  // 6. Rim gap monotonicity: 8 mm gap >= 10 mm gap >= 14 mm gap spills
-  const gaps = [8, 10, 14];
-  const gapTotals = gaps.map((gapMm) =>
-    runWidthSweep(walks960, { ...DEFAULT_CONFIG, gapMm }).reduce((s, r) => s + r.count, 0),
-  );
-  if (overrides.breakGapMonotonicity) {
-    gapTotals[2] = gapTotals[0] + 10;
-  }
-  if (!(gapTotals[0] >= gapTotals[1] && gapTotals[1] >= gapTotals[2])) {
-    errors.push(`Rim gap monotonicity violated: gaps(8,10,14)=${gapTotals.join(",")}`);
-  }
-
-  return errors;
+function verify(): number {
+  const results = runChecks(realEngine);
+  for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.name}: ${r.detail}`);
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`${results.length - failed} of ${results.length} physics checks passed`);
+  return failed === 0 ? 0 : 1;
 }
 
-function runPlantedErrorSuite(): number {
-  const control = auditPhysics();
-  if (control.length > 0) {
-    console.error("CONTROL FAILED:", control);
+async function plantErrors(): Promise<number> {
+  const control = runChecks(realEngine);
+  const broken = control.filter((r) => !r.ok);
+  if (broken.length > 0) {
+    for (const r of broken) console.error(`FAIL ${r.name}: ${r.detail}`);
+    console.error("the checks fail on the real engine, so planting bugs would prove nothing");
     return 1;
   }
-  console.log("CONTROL PASS: All analytical & numerical fluid mechanics checks passed.");
+  console.log(`${control.length} of ${control.length} checks pass on the real engine`);
 
-  const cases: Array<[string, () => string[]]> = [
-    ["corrupt_bessel_root_xi11", () => auditPhysics({ xi11: XI_11 * 1.01 })],
-    ["corrupt_modal_participation_gamma11", () => auditPhysics({ gamma11: 1.0 })],
-    ["corrupt_gravity_constant", () => auditPhysics({ gravity: 8.5 })],
-    ["corrupt_static_tilt_scaling", () => auditPhysics({ staticTiltScale: 1.05 })],
-    ["violate_sauret_foam_damping_law", () => auditPhysics({ invertFoamOrder: true })],
-    ["violate_rim_gap_monotonicity", () => auditPhysics({ breakGapMonotonicity: true })],
-  ];
+  const enginePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "physics", "engine.ts");
+  const source = fs.readFileSync(enginePath, "utf-8");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "slosh-lab-planted-"));
+  fs.writeFileSync(path.join(dir, "package.json"), '{ "type": "module" }\n');
 
   let missed = 0;
-  for (const [name, fn] of cases) {
-    const errs = fn();
-    if (errs.length === 0) {
-      console.error(`PLANT-ERROR MISSED [${name}]!`);
-      missed++;
-    } else {
-      console.log(`PLANT-CAUGHT [${name}]: ${errs[0]}`);
+  try {
+    for (const [i, bug] of PLANTED_BUGS.entries()) {
+      if (source.split(bug.find).length !== 2) {
+        console.error(`cannot plant "${bug.name}": its source line is not in engine.ts exactly once`);
+        missed++;
+        continue;
+      }
+      const file = path.join(dir, `engine-${i}.ts`);
+      fs.writeFileSync(file, source.replace(bug.find, bug.replace));
+      const planted = (await import(pathToFileURL(file).href)) as Engine;
+      const firstFailure = runChecks(planted, true).find((r) => !r.ok);
+      if (firstFailure) {
+        console.log(`caught ${bug.name}: "${firstFailure.name}" failed (${firstFailure.detail})`);
+      } else {
+        console.error(`MISSED ${bug.name}: every check still passed`);
+        missed++;
+      }
     }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
-  if (missed > 0) return 1;
-  console.log(`ALL ${cases.length}/${cases.length} PHYSICS PLANTED-ERROR SELF-TESTS PASSED.`);
-  return 0;
+
+  console.log(`caught ${PLANTED_BUGS.length - missed} of ${PLANTED_BUGS.length} planted bugs`);
+  return missed === 0 ? 0 : 1;
 }
 
-function main() {
-  if (process.argv.includes("--plant-error")) {
-    process.exit(runPlantedErrorSuite());
-  }
-  const errs = auditPhysics();
-  if (errs.length > 0) {
-    console.error(`PHYSICS VERIFICATION FAILED (${errs.length} error(s)):`);
-    for (const e of errs) console.error("  -", e);
-    process.exit(1);
-  }
-  const walks = makeWalks(DEFAULT_CONFIG.seed);
-  const byFluid = (["water", "coffee", "espresso", "latte"] as FluidId[]).map((fid) => {
-    const tot = runWidthSweep(walks, { ...DEFAULT_CONFIG, fluidId: fid }).reduce((s, r) => s + r.count, 0);
-    return `${FLUID_PRESETS[fid].shortName}=${tot}/5760`;
-  });
-  console.log(
-    `PHYSICS VERIFICATION PASSED: |J1'(xi_11)|=${Math.abs(besselJ1Prime(XI_11)).toExponential(2)}, ` +
-      `Gamma_11=${MODAL_GAMMA_11.toFixed(6)}, static-tilt RK4 verified, 960↔1920 Hz converged, ` +
-      `Sauret foam damping verified (${byFluid.join(", ")}).`,
-  );
-}
-
-main();
+process.exit(process.argv.includes("--plant-error") ? await plantErrors() : verify());
