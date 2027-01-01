@@ -2,7 +2,7 @@
 
 I came across posts on X about coffee slosh, so I wanted to try my own spin and find out whether a wider mug spills more. In my model it does. A 107 mm mug spilled on 109 of 120 simulated walks. A 60 mm mug spilled on 10.
 
-Slosh Lab carries round mugs of different widths across the same 120 simulated walks and counts the walks where the coffee passes the rim. It runs in the browser and from the command line. It is a toy model for curious people, not a way to choose a mug.
+Slosh Lab carries round mugs of different widths across the same 120 simulated walks and counts the walks where the coffee passes the rim, in the browser or from the command line. It is a toy model for curious people, not a way to choose a mug.
 
 ![Two mugs on the same walk in the app](docs/slosh-lab.png)
 
@@ -14,7 +14,7 @@ cd slosh-lab
 npm install
 ```
 
-CI uses Node 22. The output below is from Node 24.
+CI uses Node 22.
 
 ## Run it
 
@@ -39,7 +39,7 @@ Tilt the coffee by the same angle and it climbs higher up the wall of a wider mu
 
 The slosh rate matters once every mug is allowed the same tilt: `--mode equal-tilt` gives each mug room in proportion to its width. Then the 77 mm mug is worst at 94 of 120, and the 107 mm mug drops to 17. Coffee in a 77 mm mug rocks 3.46 times a second, and part of the hand's motion comes at twice the step rate, mostly 3.0 to 3.7 times a second.
 
-`--seeds 100` reruns on 100 seeds in a row. The 107 mm mug spilled more than the 60 mm mug on all 100. That 94 was a high: the 77 mm median is 79.
+`--seeds 100` reruns on 100 seeds in a row. The default seed is kind to the narrow mug: across 100 seeds it spilled on 9 to 29 walks, against 101 to 118 for the 107 mm mug, which lost on every seed. Under equal tilt the 77 mm median is 79, not 94.
 
 ## What it models
 
@@ -62,8 +62,8 @@ npm run verify:plant-error
 ## Credits
 
 - Posts on X about coffee slosh: the idea.
-- Mayer and Krechetnikov, [Walking with coffee: Why does it spill?](https://doi.org/10.1103/PhysRevE.85.046117) (2012): the question and the slosh rate formula.
-- Sauret, Boulogne, Cappello, Dressaire and Stone, [Damping of liquid sloshing by foams](https://doi.org/10.1063/1.4907048) (2015): foam damps sloshing, measured in a rectangular tank. The damping presets here are not from the paper.
+- Mayer and Krechetnikov, [Walking with coffee: Why does it spill?](https://doi.org/10.1103/PhysRevE.85.046117) (2012): the slosh rate formula.
+- Sauret, Boulogne, Cappello, Dressaire and Stone, [Damping of liquid sloshing by foams](https://doi.org/10.1063/1.4907048) (2015): foam damps sloshing in a rectangular tank. The damping presets here are not from it.
 - Abramson, [NASA SP-106](https://archive.org/details/NASA_NTRS_Archive_19670006555) (1966), and Ibrahim, Liquid Sloshing Dynamics (2005): how much of a push goes into the first slosh mode.
 
 More: [the equations](docs/physics.md), and [the app, options and CSV columns](docs/usage.md).

@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5175` in your browser. It runs locally in the browser without a backend or API keys.
+Open `http://127.0.0.1:5175` in your browser. It runs locally in the browser without a backend or API keys. CI uses Node 22, and the output on these pages is from Node 24.
 
 - 3D view (`src/render/studio.ts`): custom GLSL porcelain shading, a Bessel $J_1(k_{11} r)\cos\theta$ animated free surface, fluid-reactive foam and crema rendering, a drag-to-orbit camera, plus a 2D cross-section view and an automatic fallback when WebGL is not available.
 - 48 widths by 120 walks, 5,760 runs (`src/physics/engine.ts`): a deterministic seed (`300120`) pairs identical 8-meter walks across 60 to 107 mm diameters, with 1-click CSV export.
