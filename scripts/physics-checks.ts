@@ -32,7 +32,7 @@ const RATE_HZ = 960;
 const fail = (detail: string): CheckResult => ({ ok: false, detail });
 const verdict = (ok: boolean, detail: string): CheckResult => ({ ok, detail });
 
-/** A walk whose only motion is the one given: forward position and sideways position in metres. */
+/** A walk whose only motion is the one given: forward position and sideways position in meters. */
 function walkFrom(
   forward: (t: number) => number,
   sideways: (t: number) => number,

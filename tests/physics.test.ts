@@ -11,7 +11,7 @@ describe("physics checks on the engine", () => {
   }
 });
 
-describe("other engine behaviour", () => {
+describe("other engine behavior", () => {
   it("RK4 reference solver settles at a flat tilt under a steady push", () => {
     const mug = engine.computeMugPhysics(80, { ...engine.DEFAULT_CONFIG, fluidId: "latte" });
     const trace = engine.solveForcedOscillatorRk4(mug, () => 1.0, 6.0, 960);

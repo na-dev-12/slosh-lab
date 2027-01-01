@@ -309,7 +309,7 @@ function CrossSection({
   fluidId: FluidId;
 }) {
   // The section shows the forward-and-back rise (x), which crosses zero smoothly.
-  // The rim colour uses the full rise, hypot(x, z).
+  // The rim color uses the full rise, hypot(x, z).
   const [x, z] = traceVec(m, t);
   const peak2d = Math.hypot(x, z);
   const axialRise = x;

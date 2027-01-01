@@ -52,7 +52,7 @@ const PLANTED_BUGS: PlantedBug[] = [
   },
   { name: "radius taken as the full width", find: "const r = widthMm / 2; // mm", replace: "const r = widthMm; // mm" },
   { name: "fill depth halved", find: "const h = volumeMm3 / (Math.PI * r * r);", replace: "const h = volumeMm3 / (2 * Math.PI * r * r);" },
-  { name: "step rate centred on 1.9", find: "export const DEFAULT_CENTER_HZ = 1.68;", replace: "export const DEFAULT_CENTER_HZ = 1.9;" },
+  { name: "step rate centered on 1.9", find: "export const DEFAULT_CENTER_HZ = 1.68;", replace: "export const DEFAULT_CENTER_HZ = 1.9;" },
   { name: "hand swing doubled", find: "0.0055 * Math.sin(phase)", replace: "0.011 * Math.sin(phase)" },
   { name: "walk-to-walk spread removed", find: "export const DEFAULT_SPREAD = 0.277;", replace: "export const DEFAULT_SPREAD = 0;" },
   {

@@ -1,7 +1,7 @@
 /**
  * Slosh Lab physics engine.
  *
- * Coffee in an upright round mug is modelled by its first sloshing mode: the surface tilts and rocks
+ * Coffee in an upright round mug is modeled by its first sloshing mode: the surface tilts and rocks
  * from side to side. The model is linear, so it is only good up to the first spill.
  *
  *  - Slosh rate, after Mayer & Krechetnikov, Physical Review E 85, 046117 (2012):
@@ -352,7 +352,7 @@ export function summarizeWalkCadences(walks: SyntheticWalk[]) {
 
 /**
  * Carry one mug along one walk and return the rise of the coffee at the wall. Forward and sideways
- * motion each drive the first slosh mode, stepped with centred differences:
+ * motion each drive the first slosh mode, stepped with centered differences:
  *   y_11'' + 2*zeta*omega*y_11' + omega^2*y_11 = -Gamma_11 * omega^2 * (R / g) * a(t)
  *   y_wall(t) = y_11(t) + (1 - Gamma_11) * (-R / g) * a(t)
  * A walk spills when the combined rise first passes the rim gap.
