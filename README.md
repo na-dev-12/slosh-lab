@@ -1,68 +1,75 @@
 # Slosh Lab
 
-Interactive cylindrical fluid-slosh resonance simulator, 3D WebGL workbench, and reproducible CLI grounded in **Mayer & Krechetnikov (2012)** (*Physical Review E* 85, 046117) and **Sauret et al. (2015)** (*Physics of Fluids* 27, 022103) foam-damping physics. Runs locally in the browser without a backend or API keys. Tests verify the first Bessel root, static-tilt equilibrium via RK4, and time-step convergence at 960 and 1,920 Hz.
+I came across posts on X about coffee slosh, so I wanted to try my own spin and find out whether a wider mug spills more. In my model it does. A 107 mm mug spilled on 109 of 120 simulated walks. A 60 mm mug spilled on 10.
 
-## The Physics Question
+Slosh Lab carries round mugs of different widths across the same 120 simulated walks and counts the walks where the coffee passes the rim. It runs in the browser and from the command line. It is a toy model for curious people, not a way to choose a mug.
 
-Why does a wide ceramic coffee mug spill far more often on the walk to your desk than a narrower mug with the same rim clearance—and why does a foamy latte almost never spill?
+![Two mugs on the same walk in the app](docs/slosh-lab.png)
 
-1. **Walking Harmonics Meet Cylindrical Resonance (Mayer & Krechetnikov, 2012):**
-   The first antisymmetric lateral sloshing mode in an upright cylindrical mug of radius $R$ and liquid depth $h = V / (\pi R^2)$ follows the gravity-capillary dispersion relation:
-
-   $$\omega_{11}^2 = \left(g k_{11} + \frac{\sigma}{\rho} k_{11}^3\right) \tanh(k_{11} h), \qquad k_{11} = \frac{\xi_{11}}{R}, \qquad \xi_{11} = 1.8411837813406593$$
-
-   where $\xi_{11}$ is the first positive root of $J_1'(x) = 0$. The $(1,1)$ dynamic mode uses the exact potential-flow modal participation factor $\Gamma_{11} = \frac{2}{\xi_{11}^2 - 1} \approx 0.836835$ (Abramson, 1966) paired with the quasi-static higher-mode planar tilt residual $(1 - \Gamma_{11})(-R a(t)/g)$ so both resonant modal forcing and exact hydrostatic tilt equilibrium $y_\infty = -R a_0 / g$ are satisfied. Everyday mugs ($70\text{–}95\text{ mm}$ inner diameter) oscillate at $f_{11} \approx 3.0\text{–}3.6\text{ Hz}$—squarely inside the **core 10th–90th percentile second harmonic of human walking cadence** ($2 f_{\text{step}} \approx 3.01\text{–}3.69\text{ Hz}$). Narrowing the mug to $60\text{ mm}$ shifts $f_{11}$ upward to $3.94\text{ Hz}$, detuning it above the core stride harmonic band.
-
-2. **Foam Damping (Sauret, Boulogne, Cappello, Dressaire & Stone, 2015):**
-   Adding even a thin interfacial layer of espresso crema or milk microfoam introduces viscous wall dissipation that increases the effective damping ratio $\zeta$ from $\approx 0.028$ (water) and $\approx 0.055$ (black coffee) to $\approx 0.11$ (crema) and $\approx 0.18$ (5 mm latte foam), slashing the resonant Bode peak $|H(f_{11})| = 1 / (2\zeta)$ from $17.9\times$ down to $2.8\times$.
-
-3. **Equal Rim Gap vs. Fixed Mug Height:**
-   Toggle between **Equal Rim Gap** (isolating pure radius and frequency resonance at constant headspace) and **Fixed Mug Height** (showing how a wider mug holding 300 ml gains extra headspace in real life).
-
-## Features
-
-- **3D WebGL Ceramic & Crema Studio (`src/render/studio.ts`)** — Custom GLSL porcelain shading, exact Bessel $J_1(k_{11} r)\cos\theta$ animated free surface, fluid-reactive foam/crema rendering, drag-to-orbit camera, plus a crisp 2D Bessel cross-section view and automatic WebGL fallback.
-- **48-Width × 120-Walk (5,760-Trial) Reproducible Ensemble (`src/physics/engine.ts`)** — Deterministic seed (`300120`) pairing identical 8-meter walking trajectories across 60–107 mm diameters, with 1-click CSV export.
-- **Resonance & Bode Lab** — Plots $f_{11}(D)$ overlaid against walking fundamental and second-harmonic bands alongside live Bode amplification curves across Water, Black Coffee, Espresso + Crema, and Latte Foam.
-- **Standalone CLI (`src/cli.ts`)** — Run custom diameter sweeps or export CSVs directly from Node.
-
-## Quick Start
+## Install
 
 ```bash
+git clone https://github.com/na-dev-12/slosh-lab.git
+cd slosh-lab
 npm install
-npm run dev
 ```
 
-Open `http://127.0.0.1:5175` in your browser.
+CI uses Node 22. The output below is from Node 24.
 
-### CLI Usage
+## Run it
 
 ```bash
-# Compare real-world mug widths with black coffee (default)
-npm run cli -- --diameters 60,70,80,90,104 --fluid coffee --gap 10
-
-# Test Sauret et al. foam damping on a latte across all 48 widths
-npm run cli -- --sweep --fluid latte --csv sweep-latte.csv
+npm run cli -- --diameters 60,80,107
 ```
 
-## Analytical Verification & Planted-Error Suite
+```text
+Slosh Lab: Black Coffee (damping 0.055), 300 ml, mode equal-gap, seed 300120
+Diameter | Fill depth | Rim gap | Slosh rate | Spills / 120
+---------+------------+---------+------------+-------------
+   60 mm |   106.1 mm | 10.0 mm |   3.942 Hz |  10 / 120 (8.3%)
+   80 mm |    59.7 mm | 10.0 mm |   3.386 Hz |  90 / 120 (75.0%)
+  107 mm |    33.4 mm | 10.0 mm |   2.651 Hz | 109 / 120 (90.8%)
+```
+
+Every mug holds 300 ml with 10 mm of room below the rim. The slosh rate is how many times a second the coffee rocks from side to side. `npm run dev` serves the app, and `npm run cli -- --help` lists the options.
+
+## Why the wide mug loses
+
+Tilt the coffee by the same angle and it climbs higher up the wall of a wider mug, so the same 10 mm runs out sooner. An earlier version of this README credited the narrow mug's faster slosh rate, so I swapped the rates. The 107 mm mug with the 60 mm rate still spilled on 110 of 120 walks. The 60 mm mug with the 107 mm rate spilled on none.
+
+The slosh rate matters once every mug is allowed the same tilt: `--mode equal-tilt` gives each mug room in proportion to its width. Then the 77 mm mug is worst at 94 of 120, and the 107 mm mug drops to 17. Coffee in a 77 mm mug rocks 3.46 times a second, and part of the hand's motion comes at twice the step rate, mostly 3.0 to 3.7 times a second.
+
+`--seeds 100` reruns on 100 random seeds. The 107 mm mug spilled more than the 60 mm mug on all 100. That 94 was a high: the 77 mm median is 79.
+
+## What it models
+
+An upright round mug, 50 to 120 mm wide, and the coffee's first slosh mode only: the surface tilts and rocks from side to side.
+
+## What it does not model
+
+The walks are generated, not recorded from people, and the hand strength and damping numbers are presets, not measurements. The model is linear and stops at the first spill, with no breaking waves and no wrist steadying the mug. For real fluid dynamics use [OpenFOAM](https://github.com/OpenFOAM/OpenFOAM-dev), which ships sloshing tank tutorials. Slosh Lab is one equation per mug.
+
+## Tests
 
 ```bash
-# Typecheck + unit tests
-npm run check
 npm test
-
-# Verify Bessel root J1'(xi_11)=0, static tilt y=-Ra/g via RK4, 960↔1920 Hz convergence & foam law
 npm run verify:physics
-
-# Prove the verifier catches 6/6 deliberately planted physics & hygiene bugs
 npm run verify:plant-error
 ```
 
-## Model Scope & Limitations
+`verify:physics` runs 15 checks on the engine. `verify:plant-error` plants 17 bugs in a copy of the engine, one at a time, and a check catches each. `npm run test:e2e` drives the built app in a browser: see [docs/usage.md](docs/usage.md).
 
-The solver models linear, small-to-moderate amplitude first-mode sloshing up to spill onset. It intentionally omits nonlinear wave breaking, wrist-tilt compensation, vertical bounce parametric excitation (Faraday waves), and liquid volume loss after the first rim crossing.
+## Credits
+
+- Posts on X about coffee slosh: the idea.
+- Mayer and Krechetnikov, [Walking with coffee: Why does it spill?](https://doi.org/10.1103/PhysRevE.85.046117) (2012): the question and the slosh rate formula.
+- Sauret, Boulogne, Cappello, Dressaire and Stone, [Damping of liquid sloshing by foams](https://doi.org/10.1063/1.4907048) (2015): foam damps sloshing, measured in a rectangular tank. The damping presets here are not from the paper.
+- Abramson, [NASA SP-106](https://archive.org/details/NASA_NTRS_Archive_19670006555) (1966), and Ibrahim, Liquid Sloshing Dynamics (2005): how much of a push goes into the first slosh mode.
+
+More: [the equations](docs/physics.md), and [the app, options and CSV columns](docs/usage.md).
 
 ## License
 
-Licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE) for the full license text and [NOTICE](NOTICE) for attribution requirements under Section 4(d).
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+If you find a mistake, open an issue.
