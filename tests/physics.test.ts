@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import * as engine from "../src/physics/engine";
 import { CHECKS } from "../scripts/physics-checks";
+
+// The checks are long stretches of arithmetic. Pause between them so the test runner can report progress.
+beforeEach(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 describe("physics checks on the engine", () => {
   for (const check of CHECKS) {

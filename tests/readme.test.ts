@@ -1,8 +1,8 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { cli } from "./run-cli";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PAGES = ["README.md", "docs/physics.md", "docs/usage.md"];
@@ -42,9 +42,9 @@ describe("the pages show what the command line prints", () => {
   });
 
   for (const example of quick) {
-    it(`${example.page}: npm run cli -- ${example.args.join(" ")}`, () => {
-      const run = spawnSync(process.execPath, ["--import", "tsx", "src/cli.ts", ...example.args], { cwd: ROOT, encoding: "utf-8" });
-      expect(run.stdout + run.stderr).toBe(example.shown);
+    it(`${example.page}: npm run cli -- ${example.args.join(" ")}`, async () => {
+      const run = await cli(...example.args);
+      expect(run.out + run.err).toBe(example.shown);
     });
   }
 });
