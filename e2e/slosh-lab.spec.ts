@@ -30,14 +30,17 @@ for (const vp of [
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(2);
 
-      // Restart during playback goes back to about 0 s
+      // Restart during playback goes back to 0 s. Playback runs at half speed, so the walk cannot be
+      // further along than half the time since the click, however slow the machine is.
       await page.getByRole("button", { name: "Play", exact: true }).click();
       await page.waitForTimeout(200);
+      const restartClickedAt = Date.now();
       await page.getByRole("button", { name: "Restart walk", exact: true }).click();
       await page.waitForTimeout(150);
       const timeAfterRestart = await page.locator(".time").textContent();
+      const secondsSinceClick = (Date.now() - restartClickedAt) / 1000;
       const secs = Number((timeAfterRestart ?? "9").split("/")[0].trim());
-      expect(secs).toBeLessThan(1.2);
+      expect(secs).toBeLessThanOrEqual(0.5 * secondsSinceClick + 0.05);
       await page.getByRole("button", { name: "Pause", exact: true }).click();
 
       // Latte preset
