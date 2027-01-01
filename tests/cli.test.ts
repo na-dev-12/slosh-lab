@@ -69,6 +69,36 @@ describe("command line: good input", () => {
   });
 });
 
+describe("command line: each option changes the run", () => {
+  const counts = async (...args: string[]) => [...(await cli(...args)).out.matchAll(/\|\s*(\d+) \/ 120/g)].map((m) => Number(m[1]));
+
+  it("--strength 160 is hand strength 1.0, where the 60 mm mug spills on 54 walks", async () => {
+    expect(await counts("--diameters", "60", "--strength", "160")).toEqual([54]);
+  });
+
+  it("--pace 110 speeds up the steps", async () => {
+    expect(await counts("--diameters", "60,80,107", "--pace", "110")).toEqual([55, 84, 112]);
+  });
+
+  it("--gravity-only lowers the slosh rate", async () => {
+    const run = await cli("--diameters", "60,80,107", "--gravity-only");
+    expect(run.out).toMatch(/60 mm \|.*\|\s+3\.905 Hz \|\s+11 \/ 120/);
+    expect(run.out).toMatch(/80 mm \|.*\|\s+3\.368 Hz \|\s+88 \/ 120/);
+  });
+
+  it("--volume and --gap set the depth and the room", async () => {
+    const run = await cli("--diameters", "60,107", "--volume", "250", "--gap", "12");
+    expect(run.out).toMatch(/60 mm \|\s+88\.4 mm \| 12\.0 mm \|.*\|\s+3 \/ 120/);
+    expect(run.out).toMatch(/107 mm \|\s+27\.8 mm \| 12\.0 mm \|.*\|\s+55 \/ 120/);
+  });
+
+  it("--mode fixed-height leaves only the 60 mm mug spilling", async () => {
+    const run = await cli("--sweep", "--mode", "fixed-height");
+    expect(run.out).toMatch(/Fewest spills: 0 \/ 120 at 61 mm \(3\.91 Hz\) and 46 other widths/);
+    expect(run.out).toMatch(/Most spills:\s+3 \/ 120 at 60 mm/);
+  });
+});
+
 describe("command line: fills too shallow for the model", () => {
   it("warns when the coffee would have to uncover the mug floor to reach the rim", async () => {
     const run = await cli("--diameters", "104", "--volume", "60");
