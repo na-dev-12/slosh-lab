@@ -823,7 +823,7 @@ function ResonancePhysicsView({
             <em>Walking with coffee: Why does it spill?</em>, Phys. Rev. E 85, 046117 (2012)
           </a>
           ; A. Sauret, F. Boulogne, J. Cappello, E. Dressaire &amp; H. A. Stone,{" "}
-          <a href="https://doi.org/10.1063/1.4908050" target="_blank" rel="noopener noreferrer">
+          <a href="https://doi.org/10.1063/1.4907048" target="_blank" rel="noopener noreferrer">
             <em>Damping of liquid sloshing by foams</em>, Physics of Fluids 27, 022103 (2015)
           </a>
           . The linear first-mode model captures spill onset; nonlinear wave breaking, wrist tilt, and post-spill mass
