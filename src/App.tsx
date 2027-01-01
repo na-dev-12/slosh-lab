@@ -567,9 +567,11 @@ function WidthSweepView({
           </p>
           {shallow.length > 0 && (
             <p role="status" style={{ color: "var(--red)" }}>
-              Too shallow for the model at {shallow.length} {shallow.length === 1 ? "width" : "widths"} between{" "}
-              {shallow[0]} and {shallow[shallow.length - 1]} mm: the wave would uncover the mug floor. Do not trust
-              those counts.
+              Too shallow for the model at{" "}
+              {shallow.length === 1
+                ? `${shallow[0]} mm`
+                : `${shallow.length} widths between ${shallow[0]} and ${shallow[shallow.length - 1]} mm`}
+              : the wave would uncover the mug floor. Do not trust {shallow.length === 1 ? "that count" : "those counts"}.
             </p>
           )}
         </div>
