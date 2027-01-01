@@ -1,9 +1,9 @@
 #!/usr/bin/env tsx
 /**
- * Slosh Lab CLI — Reproducible cylindrical slosh-resonance & foam-damping sweep.
+ * Count coffee spills for a list of mug widths.
  *
- * Examples:
- *   npm run cli -- --diameters 60,70,80,90,104 --fluid coffee --gap 10
+ *   npm run cli
+ *   npm run cli -- --diameters 60,80,107
  *   npm run cli -- --sweep --fluid latte --csv sweep-latte.csv
  */
 
@@ -11,6 +11,7 @@ import fs from "node:fs";
 import {
   computeMugPhysics,
   DEFAULT_CONFIG,
+  EQUAL_TILT_REFERENCE_MM,
   FLUID_PRESETS,
   makeWalks,
   runWidthSweep,
@@ -23,25 +24,32 @@ import {
   type WalkResponse,
 } from "./physics/engine";
 
-const HELP = `Slosh Lab CLI — Cylindrical Fluid-Slosh Resonance & Foam-Damping Simulator
+const HELP = `slosh-lab: count coffee spills for a list of mug widths
+
+Every mug is carried across the same 120 simulated walks. A walk counts as a spill
+when the coffee rises past the rim.
 
 Usage:
   npm run cli -- [options]
 
 Options:
-  --diameters 60,70,80,90,104   Comma-separated inner diameters in mm (50–120)
-  --sweep                       Run full 48-width × 120-walk (5,760-trial) sweep
-  --fluid coffee|water|espresso|latte   Fluid & foam damping preset (default: coffee)
-  --mode equal-gap|fixed-height|equal-tilt   Geometry mode (default: equal-gap)
-  --gap <mm>                    Initial rim headspace in mm (default: 10)
-  --volume <ml>                 Liquid volume in ml (default: 300)
-  --pace <pct>                  Walking cadence scaling % (default: 100)
-  --strength <pct>              Hand excitation amplitude % (default: 100)
-  --seed <int>                  Deterministic PRNG seed (default: 300120)
-  --seeds <n>                   Repeat over n seeds in a row, starting at --seed, and print the spread
-  --gravity-only                Omit capillary surface-tension term (sigma/rho)*k^3
-  --csv <path>                  Write 48-width sweep summary CSV (with --sweep)
-  -h, --help                    Show this help message`;
+  --diameters 60,80,107   Inner widths in mm, 50 to 120 (default 60,70,80,90,104)
+  --sweep                 Every width from 60 to 107 mm
+  --csv <path>            With --sweep, write one row per width
+  --fluid <name>          coffee, water, espresso or latte (default coffee)
+  --mode <name>           equal-gap: the same room below the rim in every mug (default)
+                          fixed-height: every mug is ${DEFAULT_CONFIG.fixedHeightMm} mm tall inside
+                          equal-tilt: room grows with width, --gap is the room at ${EQUAL_TILT_REFERENCE_MM} mm
+  --gap <mm>              Room between the coffee and the rim (default ${DEFAULT_CONFIG.gapMm})
+  --volume <ml>           How much coffee (default ${DEFAULT_CONFIG.volumeMl})
+  --pace <pct>            Step rate, as a percent of the default (default 100)
+  --strength <pct>        Hand motion, as a percent of the default (default 100)
+  --seed <int>            Which set of 120 walks (default ${DEFAULT_CONFIG.seed})
+  --seeds <n>             Repeat over n seeds in a row, starting at --seed, and print the spread
+  --gravity-only          Leave surface tension out of the slosh rate
+  -h, --help              Show this help
+
+The slosh rate in the output is how many times a second the coffee rocks from side to side.`;
 
 const VALUE_FLAGS = ["--diameters", "--fluid", "--mode", "--gap", "--volume", "--pace", "--strength", "--seed", "--seeds", "--csv"] as const;
 const SWITCHES = ["--sweep", "--gravity-only", "--help", "-h"] as const;
@@ -163,14 +171,23 @@ function warnIfTooShallow(mug: MugPhysics, list: WalkResponse[]): void {
   );
 }
 
-function runSweep({ cfg, csvPath }: CliOptions): void {
+/** What was run, for the first line of output. */
+function describeRun(cfg: SimulationConfig, seedText: string): string {
   const fluid = FLUID_PRESETS[cfg.fluidId];
+  return `${fluid.name} (damping ${fluid.zeta}), ${cfg.volumeMl} ml, mode ${cfg.geometryMode}, ${seedText}`;
+}
+
+function runSweep({ cfg, csvPath }: CliOptions): void {
   const rows = runWidthSweep(makeWalks(cfg.seed, undefined, cfg.pacePct / 100), cfg);
   const minRow = rows.reduce((a, b) => (a.count <= b.count ? a : b));
   const maxRow = rows.reduce((a, b) => (a.count >= b.count ? a : b));
-  console.log(`Slosh Lab 48-Width Sweep (${fluid.name}, ζ=${fluid.zeta}, mode=${cfg.geometryMode}, seed=${cfg.seed})`);
-  console.log(`  Lowest spills : ${minRow.width} mm (${minRow.hz.toFixed(2)} Hz) -> ${minRow.count}/120 (${minRow.spillPct}%)`);
-  console.log(`  Highest spills: ${maxRow.width} mm (${maxRow.hz.toFixed(2)} Hz) -> ${maxRow.count}/120 (${maxRow.spillPct}%)`);
+  const tiedWith = (row: typeof minRow) => {
+    const others = rows.filter((r) => r.count === row.count).length - 1;
+    return others === 0 ? "" : ` and ${others} other ${others === 1 ? "width" : "widths"}`;
+  };
+  console.log(`Slosh Lab: every width from ${rows[0].width} to ${rows[rows.length - 1].width} mm. ${describeRun(cfg, `seed ${cfg.seed}`)}`);
+  console.log(`  Fewest spills: ${minRow.count} / 120 at ${minRow.width} mm (${minRow.hz.toFixed(2)} Hz)${tiedWith(minRow)}`);
+  console.log(`  Most spills:   ${maxRow.count} / 120 at ${maxRow.width} mm (${maxRow.hz.toFixed(2)} Hz)${tiedWith(maxRow)}`);
 
   if (csvPath) {
     const lines = [
@@ -193,11 +210,10 @@ function runSweep({ cfg, csvPath }: CliOptions): void {
 }
 
 function runComparison({ cfg, diameters }: CliOptions): void {
-  const fluid = FLUID_PRESETS[cfg.fluidId];
   const walks = makeWalks(cfg.seed, undefined, cfg.pacePct / 100);
-  console.log(`Slosh Lab Comparison (${fluid.name}, ζ=${fluid.zeta}, ${cfg.volumeMl} ml, mode=${cfg.geometryMode}, seed=${cfg.seed})`);
-  console.log("Diameter | Fill Depth | Rim Gap |  f_11 (Hz) | Bond Bo | Spills / 120");
-  console.log("---------+------------+---------+------------+---------+-------------");
+  console.log(`Slosh Lab: ${describeRun(cfg, `seed ${cfg.seed}`)}`);
+  console.log("Diameter | Fill depth | Rim gap | Slosh rate | Spills / 120");
+  console.log("---------+------------+---------+------------+-------------");
   const results = diameters.map((w) => {
     const mug = computeMugPhysics(w, cfg);
     return { mug, list: walks.map((wk) => solveWalkResponse(mug, wk, cfg.strengthPct / 100, false)) };
@@ -205,7 +221,7 @@ function runComparison({ cfg, diameters }: CliOptions): void {
   for (const { mug: m, list } of results) {
     const spills = list.filter((r) => r.first !== null).length;
     console.log(
-      `${String(m.width).padStart(5)} mm | ${m.h.toFixed(1).padStart(7)} mm | ${m.gap.toFixed(1).padStart(4)} mm | ${m.hz.toFixed(3).padStart(7)} Hz | ${m.bondNumber.toFixed(0).padStart(7)} | ${String(spills).padStart(3)} / 120 (${((100 * spills) / 120).toFixed(1)}%)`,
+      `${String(m.width).padStart(5)} mm | ${m.h.toFixed(1).padStart(7)} mm | ${m.gap.toFixed(1).padStart(4)} mm | ${m.hz.toFixed(3).padStart(7)} Hz | ${String(spills).padStart(3)} / 120 (${((100 * spills) / 120).toFixed(1)}%)`,
     );
   }
   for (const { mug, list } of results) warnIfTooShallow(mug, list);
@@ -216,7 +232,6 @@ const median = (sorted: number[]) =>
 
 /** The same comparison on several seeds in a row, so the run-to-run spread is visible. */
 function runSeedSpread({ cfg, diameters }: CliOptions, seeds: number): void {
-  const fluid = FLUID_PRESETS[cfg.fluidId];
   const mugs = diameters.map((w) => computeMugPhysics(w, cfg));
   const counts = mugs.map(() => [] as number[]);
   const shallow = mugs.map(() => 0);
@@ -229,12 +244,10 @@ function runSeedSpread({ cfg, diameters }: CliOptions, seeds: number): void {
     });
   }
 
-  console.log(
-    `Slosh Lab Seed Spread (${fluid.name}, ζ=${fluid.zeta}, ${cfg.volumeMl} ml, mode=${cfg.geometryMode}, seeds ${cfg.seed} to ${cfg.seed + seeds - 1})`,
-  );
-  console.log("Spills per 120 walks, over " + seeds + (seeds === 1 ? " seed" : " seeds"));
-  console.log("Diameter | Fewest | Median |  Most |    Total");
-  console.log("---------+--------+--------+-------+---------");
+  console.log(`Slosh Lab: ${describeRun(cfg, seeds === 1 ? `seed ${cfg.seed}` : `seeds ${cfg.seed} to ${cfg.seed + seeds - 1}`)}`);
+  console.log(`Spills per 120 walks over ${seeds} ${seeds === 1 ? "seed" : "seeds"}`);
+  console.log("Diameter | Fewest | Median |  Most | All walks");
+  console.log("---------+--------+--------+-------+----------");
   mugs.forEach((mug, k) => {
     const sorted = [...counts[k]].sort((a, b) => a - b);
     const total = sorted.reduce((a, b) => a + b, 0);
