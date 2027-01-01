@@ -19,6 +19,7 @@ describe("command line: bad input is refused", () => {
     ["--gap with a fixed mug height", ["--mode", "fixed-height", "--gap", "12"], /--gap has no effect/],
     ["a seed count of zero", ["--seeds", "0"], /--seeds must be a whole number from 1 to 1000/],
     ["--seeds together with --sweep", ["--sweep", "--seeds", "3"], /--seeds works with --diameters/],
+    ["more seeds than are left before the largest seed", ["--seed", "4294967295", "--seeds", "2"], /--seeds must be a whole number from 1 to 1,/],
     ["a CSV file in a folder that does not exist", ["--sweep", "--csv", "no-such-folder/out.csv"], /cannot write the CSV file/],
   ];
   for (const [name, args, message] of cases) {
