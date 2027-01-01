@@ -39,6 +39,7 @@ import {
   runWidthSweep,
   solveWalkResponse,
   summarizeWalkCadences,
+  uncoversFloor,
   type FluidId,
   type GeometryMode,
   type SimulationConfig,
@@ -63,6 +64,9 @@ const traceAmp = (m: WalkResponse, t: number) => Math.hypot(...traceVec(m, t));
 const TABS = ["Simulation", "48 Widths", "Resonance", "120 Walks"] as const;
 
 const MODES: GeometryMode[] = ["equal-gap", "fixed-height", "equal-tilt"];
+
+/** Widths where, on at least one walk, the coffee is too shallow for the model. */
+const tooShallow = (rows: WidthSweepRow[]) => rows.filter((r) => r.list.some((p) => uncoversFloor(r, p))).map((r) => r.width);
 const modeLabel = (cfg: SimulationConfig) =>
   cfg.geometryMode === "equal-gap"
     ? `Equal ${cfg.gapMm} mm Gap`
@@ -539,6 +543,7 @@ function WidthSweepView({
   const W = useContainerWidth(ref);
   const mobile = W < 520;
   const best = rows.reduce((a, b) => (a.count <= b.count ? a : b));
+  const shallow = tooShallow(rows);
   const picked = rows[selected - 60] ?? rows[0];
   const x = (d: number) => 38 + ((d - 60) * (W - 58)) / 47;
   const y = (n: number) => 246 - n * 1.84;
@@ -560,6 +565,13 @@ function WidthSweepView({
             {fixed(best.gap, 1)} mm rim gap) using <strong>{FLUID_PRESETS[cfg.fluidId].name}</strong> (ζ ={" "}
             {FLUID_PRESETS[cfg.fluidId].zeta}).
           </p>
+          {shallow.length > 0 && (
+            <p role="status" style={{ color: "var(--red)" }}>
+              Too shallow for the model at {shallow.length} {shallow.length === 1 ? "width" : "widths"} between{" "}
+              {shallow[0]} and {shallow[shallow.length - 1]} mm: the wave would uncover the mug floor. Do not trust
+              those counts.
+            </p>
+          )}
         </div>
         <button type="button" className="outline" onClick={onBack}>
           Compare 3D <ArrowUpRight size={15} />
@@ -976,6 +988,8 @@ export default function App() {
     return [build(widths[0]), build(widths[1])];
   }, [widths, walkIdx, rows, walks, cfg.strengthPct]);
 
+  const pairShallow = useMemo(() => [...new Set(tooShallow(pair))], [pair]);
+
   const sizing = useMemo<StudioSizing>(() => {
     const total = Math.max(...pair.map((d) => d.insideHeightMm + 5));
     const w = Math.max(...pair.map((d) => d.width + 41));
@@ -1284,6 +1298,11 @@ export default function App() {
                 ? `${cfg.fixedHeightMm} mm fixed height`
                 : `equal tilt, ${cfg.gapMm} mm gap at ${EQUAL_TILT_REFERENCE_MM} mm wide`}
           </div>
+          {pairShallow.length > 0 && (
+            <div role="status" style={{ color: "var(--red)", fontSize: "0.8rem", marginTop: 2 }}>
+              Too shallow for the model at {pairShallow.join(" and ")} mm
+            </div>
+          )}
         </div>
         <div className="results">
           {pair.map((m, i) => (

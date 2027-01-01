@@ -109,6 +109,16 @@ for (const vp of [
       await expect(page.getByText("Simulation Controls")).toBeVisible();
       await page.getByRole("button", { name: "Close controls" }).click();
 
+      // The least coffee with the most room is too shallow for the model in the widest mugs
+      await expect(page.getByText(/Too shallow for the model/)).toHaveCount(0);
+      await page.getByRole("button", { name: "Controls" }).click();
+      await page.getByLabel(/Rim gap/).press("End");
+      await page.getByLabel(/Coffee volume/).press("Home");
+      await page.getByRole("button", { name: /Apply/ }).click();
+      await page.getByRole("button", { name: "48 Widths" }).click();
+      await expect(page.getByText("Too shallow for the model at 2 widths between 106 and 107 mm")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(2);
+
       expect(consoleErrors).toEqual([]);
       expect(failedRequests).toEqual([]);
     });
